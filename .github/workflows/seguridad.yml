@@ -1,0 +1,30 @@
+name: Seguridad
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule: [{ cron: '0 12 * * 1' }] # cada lunes
+permissions: { contents: read }
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { CI: '1', WRANGLER_SEND_METRICS: 'false' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: Dependencias con fallas conocidas
+        run: npm audit --audit-level=high
+      - name: Claves subidas por error
+        run: "! git grep -nE 'GOCSPX-|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30}|BEGIN [A-Z ]*PRIVATE KEY' -- . ':!.github'"
+      - name: Preparar tienda de prueba
+        run: |
+          printf 'OWNER_EMAIL=duena@ejemplo.cl\nDEV_LOGIN=1\nGOOGLE_CLIENT_ID=x\nGOOGLE_CLIENT_SECRET=y\n' > .dev.vars
+          (npx wrangler dev --port 8787 > dev.log 2>&1 &)
+          timeout 90 sh -c 'until curl -sf localhost:8787/api/tienda > /dev/null; do sleep 1; done'
+          npm run ejemplo
+      - run: npm test
+      - run: npm run seguridad
+      - run: npm run ingreso

@@ -6,7 +6,9 @@
     "dev": "wrangler dev",
     "ejemplo": "wrangler d1 execute pagina-ventas-online --local --file=ejemplo.sql",
     "test": "python3 pruebas/api.py",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "seguridad": "python3 pruebas/seguridad.py",
+    "ingreso": "node --no-warnings pruebas/ingreso.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.177.0"

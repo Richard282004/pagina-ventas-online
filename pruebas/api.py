@@ -16,7 +16,7 @@ def ok(n,c,x=''):
     print('OK   ' if c else 'FALLA',n,'' if c else x)
     if not c:fallas.append(n)
 an,due,cli,cli2,adm,ope=S(),S('duena@ejemplo.cl'),S('camila@ejemplo.cl'),S('pedro@ejemplo.cl'),S('adm@ejemplo.cl'),S('ope@ejemplo.cl')
-def ped(**k):return {**dict(codigo=str(uuid.uuid4()),items=[{'id':1,'qty':1}],nombre='Camila Soto',fono='+56 9 1234 5678',region='Metropolitana',comuna='Ñuñoa',direccion='Irarrázaval 1234',pago='Contra entrega'),**k}
+def ped(**k):return {**dict(codigo=str(uuid.uuid4()),items=[{'id':1,'qty':1}],nombre='Camila Soto',fono='+56 9 1234 5678',region='Metropolitana',comuna='Ñuñoa',direccion='Irarrázaval 1234',pago='Contra entrega',acepta=True),**k}
 st=lambda i:[p for p in due('GET','admin/productos')[1]['productos'] if p['id']==i][0]['stock']
 ok('anonimo no compra',an('POST','pedidos',ped())[0]==401)
 ok('cliente no entra a panel',cli('GET','admin/resumen')[0]==403)
@@ -59,6 +59,28 @@ ok('rechaza svg',due('POST','admin/img',b'<svg onload=1>',raw=True)[0]==400)
 due('DELETE','admin/equipo/ope%40ejemplo.cl');ok('quitar acceso inmediato',ope('GET','admin/pedidos')[0]==403)
 x=ped(nombre='=HYPERLINK(1)');cli('POST','pedidos',x);c=due('GET','admin/exportar');ok('csv seguro',c[0]==200 and b"\"'=HYPER" in c[1])
 for s in('clientes','registro','resumen','equipo'):ok(s,due('GET','admin/'+s)[0]==200)
+ok('opinar sin recibir',cli('POST','resenas',dict(producto=1,estrellas=5,texto='Muy buena'))[0]==403)
+due('PUT',f'admin/pedidos/{oid}',dict(status='entregado',paid=True,ship_cost=0,courier='Starken',tracking='ABC'))
+r=cli('POST','resenas',dict(producto=1,estrellas=4,texto='Llego bien <b>x</b>'));ok('opinar',r[0]==200,r)
+ok('una sola opinion',cli('POST','resenas',dict(producto=1,estrellas=1,texto='Otra vez'))[0]==409)
+z=an('GET','tienda')[1];ok('opinion publica sin apellido',z['resenas'][0]['name']=='Camila S.' and 'user_id' not in z['resenas'][0])
+r=an('POST','seguimiento',dict(numero=f'#{oid+1000}',fono='912345678'));ok('rastreo',r[0]==200 and set(r[1])=={'status','courier','tracking','created_at'},r)
+ok('rastreo celular ajeno',an('POST','seguimiento',dict(numero=oid+1000,fono='911111111'))[0]==404)
+pr=[q for q in due('GET','admin/productos')[1]['productos'] if q['id']==4][0]
+ok('descuento invalido',due('PUT','admin/productos/4',{**pr,'compare_price':100})[0]==400)
+r=due('PUT','admin/productos/4',{**pr,'compare_price':15990});ok('descuento',r[0]==200,r)
+rv=due('GET','admin/resenas')[1]['resenas'][0]['id'];due('PUT',f'admin/resenas/{rv}',dict(visible=False));ok('ocultar opinion',an('GET','tienda')[1]['resenas']==[]);due('PUT',f'admin/resenas/{rv}',dict(visible=True))
+ok('sin aceptar no compra',cli('POST','pedidos',ped(acepta=False))[0]==400)
+z=an('GET','legales')[1]['documentos'];ok('legales sin variables sueltas',len(z)==5 and not any('{{' in d['texto'] for d in z) and 'RUT:' not in z[2]['texto'])
+ok('operador no edita legales',cli('PUT','admin/legales/cookies',dict(titulo='x',texto='y'*60))[0]==403)
+ok('variable inexistente',due('PUT','admin/legales/cookies',dict(titulo='Cookies',texto='{{nada}} '+'y'*60))[0]==400)
+r=due('PUT','admin/legales/cookies',dict(titulo='Cookies',texto='Vendedor {{tienda}} '+'y'*60));z=an('GET','legales')[1]['documentos'][4];ok('nueva version',r[0]==200 and z['version']>=1 and 'Lúcuma' in z['texto'],r)
+b=S('borra@ejemplo.cl');r=b('POST','pedidos',ped(items=[{'id':5,'qty':1}],nombre='Ana Rojas',fono='977777777'));k=r[1]['pedido']['id']
+ok('no elimina con pedido en curso',b('POST','eliminar-cuenta',dict(confirmo='ELIMINAR'))[0]==409)
+due('PUT',f'admin/pedidos/{k}',dict(status='entregado',paid=True,ship_cost=0));ok('descarga mis datos','Ana Rojas' in json.dumps(b('GET','mis-datos')[1]))
+ok('pide confirmar',b('POST','eliminar-cuenta',{})[0]==400)
+ok('elimina cuenta',b('POST','eliminar-cuenta',dict(confirmo='ELIMINAR'))[0]==200 and b('GET','yo')[1]['usuario'] is None)
+q=[o for o in due('GET','admin/pedidos')[1]['pedidos'] if o['id']==k][0];ok('venta sin datos personales','977777777' not in json.dumps(q) and 'Ana' not in json.dumps(q) and 'borra@' not in json.dumps(q) and q['total']>0,q);ok('guarda version aceptada','terminos:0' in q['terms'],q['terms'])
 cli('POST','salir',{});ok('salir',cli('GET','yo')[1]['usuario'] is None)
 r=U.Request(B+'/auth/google');
 class N(U.HTTPRedirectHandler):
