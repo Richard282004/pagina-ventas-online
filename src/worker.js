@@ -1,8 +1,10 @@
 import esquema from '../schema.sql';
 import confianza from '../migraciones/2-confianza.sql';
+import legales from '../migraciones/3-legales.sql';
+import { FECHA, LEGALES, OBLIGATORIAS, VARIABLES } from './legales.js';
 
 // Cambios de base de datos, en orden. Para modificarla, agrega un texto SQL al final: nunca edites uno ya publicado.
-const MIGRACIONES = [esquema, confianza];
+const MIGRACIONES = [esquema, confianza, legales];
 let lista;
 async function prepara(env) {
   const version = () => env.DB.prepare("SELECT value FROM settings WHERE key='version'").first().then(r => +(r?.value || 0), () => 0);
@@ -23,7 +25,8 @@ const CONFIG = {
   texto: 'Elige tus productos, confirma tu dirección y sigue el pedido hasta tu puerta.',
   anuncio: '', whatsapp: '', gratisDesde: 45000, contraEntrega: true, transferencia: true, datosTransferencia: '',
   colorPrincipal: '#1f4bd8', colorOscuro: '#0e1a3a', colorBoton: '#1f4bd8', abierta: true,
-  razonSocial: '', rut: '', direccion: '', correo: '', horario: ''
+  razonSocial: '', rut: '', direccion: '', correo: '', horario: '', representante: '', plazo: '',
+  avisoCookies: 'Usamos solo las cookies necesarias para que la tienda funcione.', mostrarAviso: true
 };
 
 class Fallo extends Error { constructor(code, msg) { super(msg); this.code = code; } }
@@ -61,6 +64,20 @@ async function usuario(req, env) {
   return u ? { ...u, rol: await rol(env, u.email) } : null;
 }
 const anota = (env, u, a) => env.DB.prepare('INSERT INTO log(email,action,created_at) VALUES(?,?,?)').bind(u.email, a, Date.now());
+
+/* ---------- Documentos legales ---------- */
+const pesos = n => '$' + n.toString().replace(/\B(?=(\d{3})+$)/g, '.');
+async function documentos(env) {
+  const { results } = await env.DB.prepare('SELECT d.* FROM documents d JOIN (SELECT id,max(version) v FROM documents GROUP BY id) m ON m.id=d.id AND m.v=d.version').all();
+  return Object.entries(LEGALES).map(([id, x]) => { const d = results.find(y => y.id === id); return { id, version: d?.version || 0, titulo: d?.title || x.titulo, texto: d?.body || x.texto, fecha: d?.created_at || Date.parse(FECHA + 'T12:00:00Z'), original: !d || d.body === x.texto }; });
+}
+async function variables(env, c) {
+  const { results: r } = await env.DB.prepare('SELECT region,price FROM shipping WHERE active=1 ORDER BY position').all(), p = r.map(x => x.price), a = Math.min(...p), z = Math.max(...p);
+  return { tienda: c.nombre, vendedor: c.razonSocial, rut: c.rut, representante: c.representante, direccion: c.direccion, correo: c.correo, whatsapp: c.whatsapp && '+' + c.whatsapp, horario: c.horario, plazo: c.plazo,
+    regiones: r.length >= 16 ? 'todo Chile' : r.map(x => x.region).join(', '), costo_envio: !r.length ? '' : a === z ? pesos(a) : `entre ${pesos(a)} y ${pesos(z)}`, envio_gratis: c.gratisDesde ? pesos(c.gratisDesde) : '',
+    pagos: [c.contraEntrega && 'pago contra entrega', c.transferencia && 'transferencia'].filter(Boolean).join(' y ') };
+}
+const completa = (t, v) => t.split('\n').filter(l => ![...l.matchAll(/\{\{(\w+)\}\}/g)].some(m => !v[m[1]])).map(l => l.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k])).join('\n');
 
 /* ---------- Inicio de sesión ---------- */
 async function abreSesion(env, url, p, volver) {
@@ -160,6 +177,10 @@ async function api(req, env, url) {
       env.DB.prepare('SELECT r.product_id,r.name,r.comuna,r.stars,r.text,r.created_at,p.name product FROM reviews r JOIN products p ON p.id=r.product_id WHERE r.visible=1 AND p.active=1 ORDER BY r.id DESC LIMIT 60')]);
     return json({ config: cfg, productos: a.results, regiones: b.results, resenas: o.results });
   }
+  if (r === 'GET /api/legales') {
+    const c = await config(env), v = await variables(env, c);
+    return json({ tienda: c.nombre, documentos: (await documentos(env)).map(d => ({ id: d.id, titulo: d.titulo, version: d.version, fecha: d.fecha, texto: completa(d.texto, v) })) });
+  }
   // Rastreo sin cuenta: exige número y celular, y no muestra datos personales.
   if (r === 'POST /api/seguimiento') {
     const b = await cuerpo(req), n = parseInt(String(b.numero || '').replace(/\D/g, '')) - 1000, f = String(b.fono || '').replace(/\D/g, '').replace(/^56/, '');
@@ -195,6 +216,22 @@ async function api(req, env, url) {
     if (!k.meta.changes) falla(409, 'Ya dejaste tu opinión de este producto.');
     return json({ ok: true });
   }
+  if (r === 'GET /api/mis-datos') {
+    const [a, b, c] = await env.DB.batch([env.DB.prepare('SELECT email,name,created_at FROM users WHERE id=?').bind(u.id), env.DB.prepare('SELECT * FROM orders WHERE user_id=? ORDER BY id').bind(u.id), env.DB.prepare('SELECT product_id,name,comuna,stars,text,created_at FROM reviews WHERE user_id=?').bind(u.id)]);
+    const pedidos = [];
+    for (let i = 0; i < b.results.length; i += 50) for (const o of await conItems(env, b.results.slice(i, i + 50))) pedidos.push({ ...publico(o), nombre: o.name, celular: o.phone, region: o.region, comuna: o.comuna, direccion: o.address, referencias: o.notes });
+    return new Response(JSON.stringify({ cuenta: a.results[0], pedidos, opiniones: c.results }, null, 2), { headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="mis-datos.json"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+  }
+  if (r === 'POST /api/eliminar-cuenta') { // borra la identidad y conserva la venta sin datos personales
+    if ((await cuerpo(req)).confirmo !== 'ELIMINAR') falla(400, 'Escribe ELIMINAR para confirmar.');
+    if (await env.DB.prepare("SELECT 1 FROM orders WHERE user_id=? AND status IN('nuevo','confirmado','proveedor','enviado')").bind(u.id).first()) falla(409, 'Tienes un pedido en curso. Podrás eliminar tu cuenta cuando termine.');
+    const n = 'eliminada-' + crypto.randomUUID();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO users(id,email,name,created_at) VALUES(?,?,'',?)").bind(n, n + '@eliminado', Date.now()),
+      env.DB.prepare("UPDATE orders SET user_id=?,name='Cuenta eliminada',phone='',comuna='',address='',notes='',internal_note='' WHERE user_id=?").bind(n, u.id),
+      env.DB.prepare('DELETE FROM reviews WHERE user_id=?').bind(u.id), env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(u.id), env.DB.prepare('DELETE FROM users WHERE id=?').bind(u.id)]);
+    const x = json({ ok: true }); x.headers.append('set-cookie', cookie(url, 'sesion', '', 0)); return x;
+  }
   if (r === 'POST /api/pedidos') return compra(env, u, await cuerpo(req));
   if (p.startsWith('/api/admin/')) return admin(req, env, url, u);
   falla(404, 'No encontrado.');
@@ -216,12 +253,14 @@ async function compra(env, u, b) {
   const comuna = texto(b.comuna, 80, 2, 'comuna'), dir = texto(b.direccion, 200, 5, 'dirección'), notas = texto(b.notas || '', 300, 0, 'referencias');
   if (!PAGOS.includes(b.pago) || !(b.pago === 'Transferencia' ? cfg.transferencia : cfg.contraEntrega)) falla(400, 'Elige una forma de pago disponible.');
   if (!b.region) falla(400, 'Elige tu región.');
+  if (b.acepta !== true) falla(400, 'Acepta los términos y condiciones para comprar.');
+  const version = (await documentos(env)).map(d => `${d.id}:${d.version}`).join(','); // qué textos aceptó
   const q = await cotiza(env, b, cfg); // precios y envío siempre se calculan en el servidor
   if (b.pago === 'Contra entrega' && !q.region.cod) falla(400, 'En tu región no hay pago contra entrega. Elige transferencia.');
   if (Number.isInteger(b.total) && b.total !== q.total) falla(409, 'Cambió un precio o el envío. Revisa el nuevo total antes de comprar.');
   const D = env.DB, lote = [
-    D.prepare('INSERT INTO orders(code,user_id,name,phone,region,comuna,address,notes,payment,subtotal,discount,shipping,total,cost,coupon,day,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(b.codigo, u.id, nombre, fono, q.region.region, comuna, dir, notas, b.pago, q.subtotal, q.descuento, q.envio, q.total, q.costo, q.cupon, dia(), Date.now()),
+    D.prepare('INSERT INTO orders(code,user_id,name,phone,region,comuna,address,notes,payment,subtotal,discount,shipping,total,cost,coupon,day,created_at,terms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(b.codigo, u.id, nombre, fono, q.region.region, comuna, dir, notas, b.pago, q.subtotal, q.descuento, q.envio, q.total, q.costo, q.cupon, dia(), Date.now(), version),
     ...q.items.flatMap(i => [
       D.prepare('INSERT INTO order_items SELECT id,?,?,?,?,? FROM orders WHERE code=?').bind(i.id, i.name, i.price, i.cost, i.qty, b.codigo),
       D.prepare('UPDATE products SET stock=stock-? WHERE id=?').bind(i.qty, i.id)])];
@@ -334,17 +373,30 @@ async function admin(req, env, url, u) {
     await D.batch([D.prepare('UPDATE coupons SET active=? WHERE code=?').bind(b.active ? 1 : 0, id), anota(env, u, `${b.active ? 'Activó' : 'Pausó'} el cupón ${id}`)]);
     return json({ ok: true });
   }
-  if (r === 'GET clientes') return json({ clientes: (await D.prepare("SELECT u.email,u.name,u.created_at,count(o.id) pedidos,coalesce(sum(CASE WHEN o.status NOT IN('cancelado','devuelto') THEN o.total END),0) total,max(o.phone) phone,sum(o.status='devuelto') devueltos FROM users u LEFT JOIN orders o ON o.user_id=u.id GROUP BY u.id ORDER BY total DESC,u.created_at DESC LIMIT 500").all()).results });
+  if (r === 'GET clientes') return json({ clientes: (await D.prepare("SELECT u.email,u.name,u.created_at,count(o.id) pedidos,coalesce(sum(CASE WHEN o.status NOT IN('cancelado','devuelto') THEN o.total END),0) total,max(o.phone) phone,sum(o.status='devuelto') devueltos FROM users u LEFT JOIN orders o ON o.user_id=u.id WHERE u.email NOT LIKE '%@eliminado' GROUP BY u.id ORDER BY total DESC,u.created_at DESC LIMIT 500").all()).results });
   if (r === 'GET config') return json({ config: await config(env) });
   if (r === 'PUT config') {
-    const b = await cuerpo(req), c = {}, L = { nombre: 60, titulo: 120, texto: 300, anuncio: 160, datosTransferencia: 600, razonSocial: 120, rut: 20, direccion: 200, correo: 120, horario: 120 };
+    const b = await cuerpo(req), c = {}, L = { nombre: 60, titulo: 120, texto: 300, anuncio: 160, datosTransferencia: 600, razonSocial: 120, rut: 20, direccion: 200, correo: 120, horario: 120, representante: 120, plazo: 80, avisoCookies: 300 };
     for (const k in L) c[k] = texto(b[k] || '', L[k], k === 'nombre' || k === 'titulo' ? 2 : 0, k);
     c.whatsapp = String(b.whatsapp || '').replace(/\D/g, '').slice(0, 15);
     c.gratisDesde = entero(b.gratisDesde, 0, 1e8, 'envío gratis');
     for (const k of ['colorPrincipal', 'colorOscuro', 'colorBoton']) { if (!/^#[0-9a-f]{6}$/i.test(b[k] || '')) falla(400, 'Color inválido.'); c[k] = b[k]; }
-    for (const k of ['contraEntrega', 'transferencia', 'abierta']) c[k] = !!b[k];
+    for (const k of ['contraEntrega', 'transferencia', 'abierta', 'mostrarAviso']) c[k] = !!b[k];
     if (!c.contraEntrega && !c.transferencia) falla(400, 'Deja al menos una forma de pago activa.');
     await D.batch([D.prepare("INSERT INTO settings VALUES('config',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(c)), anota(env, u, 'Cambió la configuración de la tienda')]);
+    return json({ ok: true });
+  }
+  if (r === 'GET legales') {
+    const v = await variables(env, await config(env));
+    return json({ documentos: (await documentos(env)).map(d => ({ ...d, base: LEGALES[d.id].texto })), valores: v, nombres: VARIABLES, faltan: OBLIGATORIAS.filter(k => !v[k]) });
+  }
+  if (r === 'PUT legales') {
+    if (!Object.hasOwn(LEGALES, id)) falla(404, 'Documento no encontrado.');
+    const b = await cuerpo(req), t = texto(b.titulo, 100, 3, 'título'), x = texto(b.texto, 30000, 50, 'texto');
+    const mala = [...x.matchAll(/\{\{(.*?)\}\}/g)].find(k => !Object.hasOwn(VARIABLES, k[1]));
+    if (mala) falla(400, `La variable ${mala[0]} no existe.`);
+    // Cada cambio es una versión nueva: así queda registro de lo que aceptó cada cliente.
+    await D.batch([D.prepare('INSERT INTO documents SELECT ?1,coalesce(max(version),0)+1,?2,?3,?4,?5 FROM documents WHERE id=?1').bind(id, t, x, u.email, Date.now()), anota(env, u, `Publicó una nueva versión de ${t}`)]);
     return json({ ok: true });
   }
   if (r === 'GET resenas') return json({ resenas: (await D.prepare('SELECT r.*,p.name product FROM reviews r JOIN products p ON p.id=r.product_id ORDER BY r.id DESC LIMIT 300').all()).results });

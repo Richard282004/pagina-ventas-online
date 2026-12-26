@@ -1,8 +1,18 @@
-const $ = i => document.getElementById(i), clp = n => '$' + n.toString().replace(/\B(?=(\d{3})+$)/g, '.');
-const { config: c, regiones: r } = await (await fetch('/api/tienda')).json();
-document.title = `Envíos, cambios y privacidad, ${c.nombre}`;
-if (r.length) { const p = r.map(x => x.price); $('tEnvio').textContent = `Enviamos a ${r.length >= 16 ? 'todo Chile' : r.map(x => x.region).join(', ')}. El costo va de ${clp(Math.min(...p))} a ${clp(Math.max(...p))} según tu región y lo ves antes de confirmar.${c.gratisDesde ? ` Es gratis en compras desde ${clp(c.gratisDesde)}.` : ''}`; }
-$('quien').textContent = ['Vendedor: ' + (c.razonSocial || c.nombre), c.rut && 'RUT: ' + c.rut, c.direccion && 'Dirección: ' + c.direccion].filter(Boolean).join('\n');
-const m = [c.correo, c.whatsapp && 'WhatsApp +' + c.whatsapp].filter(Boolean).join(' o ');
-$('contacto').textContent = m ? `Contacto: ${m}.` : ''; $('contacto').hidden = !m;
-if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+import { formato } from '/legal.js';
+const $ = i => document.getElementById(i);
+let D = [];
+function muestra() {
+  const d = D.find(x => '#' + x.id === location.hash) || D[0];
+  $('menu').querySelectorAll('a').forEach(a => a.hash === '#' + d.id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  $('menu').querySelector('[aria-current]').scrollIntoView({ inline: 'center', block: 'nearest' });
+  document.title = `${d.titulo}, ${document.body.dataset.tienda}`;
+  $('titulo').textContent = d.titulo;
+  $('fecha').textContent = 'Actualizado el ' + new Date(d.fecha).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Santiago' });
+  $('texto').innerHTML = formato(d.texto); scrollTo(0, 0);
+}
+try {
+  const r = await fetch('/api/legales'); if (!r.ok) throw 0;
+  const x = await r.json(); D = x.documentos; document.body.dataset.tienda = x.tienda;
+  for (const d of D) { const a = document.createElement('a'); a.href = '#' + d.id; a.textContent = d.titulo; $('menu').append(a); }
+  addEventListener('hashchange', muestra); muestra();
+} catch { $('titulo').textContent = 'No pudimos cargar esta página'; $('texto').textContent = 'Revisa tu conexión e intenta de nuevo.'; }

@@ -113,6 +113,11 @@ document.addEventListener('click', e => {
 $('abrir').onclick = () => { $('listo').hidden = true; pinta(); $('carro').showModal(); };
 $('barra').onclick = () => $('abrir').click();
 $('cuentaBtn').onclick = cuenta;
+$('borrar').onsubmit = async e => {
+  e.preventDefault(); $('bErr').textContent = '';
+  try { await api('eliminar-cuenta', { confirmo: $('bTxt').value.trim().toUpperCase() }); location.href = '/'; } catch (x) { $('bErr').textContent = x.message; }
+};
+$('okCookies').onclick = () => { $('cookies').hidden = true; try { localStorage.setItem('aviso-cookies', '1'); } catch { } };
 $('salir').onclick = async () => { try { await api('salir', {}); location.reload(); } catch (e) { avisa(e.message); } };
 $('buscar').oninput = () => { if (cat !== 'Todos') { cat = 'Todos'; filtros(); } grilla(); };
 $('buscar').onkeydown = e => { if (e.key === 'Enter') $('productos').scrollIntoView(); }; $('orden').onchange = grilla;
@@ -139,11 +144,12 @@ $('pedido').onsubmit = async e => {
   if (!v('region')) return mal('region', 'Elige tu región.');
   if (v('comuna').length < 2) return mal('comuna', 'Escribe tu comuna.');
   if (v('direccion').length < 5) return mal('direccion', 'Escribe la dirección con número.');
+  if (!$('acepta').checked) return mal('acepta', 'Acepta los términos y condiciones para comprar.');
   if (!cot) return;
   $('error').textContent = ''; $('comprar').disabled = true; $('comprar').textContent = 'Creando pedido…';
   try {
-    const { pedido, datosTransferencia } = await api('pedidos', { codigo, items: items(), cupon, total: cot.total, nombre: v('nombre'), fono: v('fono'), region: v('region'), comuna: v('comuna'), direccion: v('direccion'), notas: v('notas'), pago: document.querySelector('[name=pago]:checked')?.value });
-    codigo = crypto.randomUUID(); carro = {}; cupon = ''; $('cupon').value = '';
+    const { pedido, datosTransferencia } = await api('pedidos', { codigo, items: items(), cupon, total: cot.total, nombre: v('nombre'), fono: v('fono'), region: v('region'), comuna: v('comuna'), direccion: v('direccion'), notas: v('notas'), pago: document.querySelector('[name=pago]:checked')?.value, acepta: $('acepta').checked });
+    codigo = crypto.randomUUID(); carro = {}; cupon = ''; $('cupon').value = ''; $('acepta').checked = false;
     $('nPedido').textContent = `Pedido #${pedido.id + 1000} recibido`;
     $('tPedido').textContent = pedido.payment === 'Transferencia' ? `Transfiere ${clp(pedido.total)} para que podamos prepararlo.` : `Pagas ${clp(pedido.total)} cuando lo recibas. Te contactaremos para confirmar la entrega.`;
     $('banco').textContent = datosTransferencia; $('banco').hidden = !datosTransferencia;
@@ -169,6 +175,9 @@ $('pedido').onsubmit = async e => {
   $('tPago').textContent = c.contraEntrega ? 'Pagas cuando lo recibes' : 'Comprar es simple';
   if (!c.contraEntrega) $('pPago').textContent = 'Pagas por transferencia y sigues el despacho con tu número de pedido.';
   $('vendedor').textContent = [c.razonSocial, c.rut && 'RUT ' + c.rut, c.direccion, c.correo, c.horario].filter(Boolean).join('\n');
+  let visto = false; try { visto = localStorage.getItem('aviso-cookies') === '1'; } catch { }
+  $('tCookies').textContent = c.avisoCookies; $('cookies').hidden = visto || !c.mostrarAviso || !c.avisoCookies;
+  $('plazo').textContent = c.plazo ? `Entrega en ${c.plazo} desde que confirmamos el pedido.` : ''; $('plazo').hidden = !c.plazo;
   $('wsp').hidden = !c.whatsapp; $('wsp').href = 'https://wa.me/' + c.whatsapp;
   $('cuentaTxt').textContent = yo ? 'Mi cuenta' : 'Entrar';
   $('region').insertAdjacentHTML('beforeend', T.regiones.map(x => `<option>${esc(x.region)}</option>`).join(''));

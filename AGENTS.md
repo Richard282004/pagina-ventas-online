@@ -6,7 +6,8 @@ Tienda con panel de administración. Cloudflare Workers + D1, JavaScript sin fra
 - `schema.sql`: base de datos inicial. Se aplica sola en la primera visita.
 - `public/index.html` y `public/tienda.js`: tienda. `public/admin.html` y `public/admin.js`: panel.
 - `migraciones/`: cambios posteriores a la base, en orden.
-- `public/politicas.html` y `public/politicas.js`: envíos, cambios, términos y privacidad.
+- `src/legales.js`: textos legales iniciales. Los publicados se editan en el panel y se guardan por versión.
+- `public/politicas.html`, `politicas.js` y `legal.js`: página legal y su formato.
 - `pruebas/api.py`: pruebas de compra, stock y permisos.
 
 ## Reglas
@@ -17,6 +18,8 @@ Tienda con panel de administración. Cloudflare Workers + D1, JavaScript sin fra
 - La seguridad del contenido (`public/_headers`) no permite scripts en línea.
 - Nunca subas claves ni `.dev.vars`. Los secretos viven en Cloudflare.
 - Nada inventado en la tienda: sin reseñas, cantidad de clientes, stock ni descuentos falsos. Las opiniones salen solo de pedidos entregados.
+- Solo hay cookies necesarias. No agregues analítica, píxeles ni recursos de otros sitios sin pedir consentimiento antes de cargarlos y sin actualizar los textos legales.
+- En celular respeta `env(safe-area-inset-*)`, campos de 16px y botones de 44px.
 - Roles: `dueno` (variable OWNER_EMAIL), `admin`, `operador` (solo pedidos, sin ver costos).
 
 ## Probar

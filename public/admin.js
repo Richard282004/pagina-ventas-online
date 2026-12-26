@@ -1,9 +1,10 @@
+import { formato } from '/legal.js';
 const $ = i => document.getElementById(i), V = $('vista'), D = $('d');
 const clp = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+$)/g, '.');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fecha = ms => new Date(ms).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' });
 const ESTADO = { nuevo: 'Nuevo', confirmado: 'Confirmado', proveedor: 'Pedido al proveedor', enviado: 'Enviado', entregado: 'Entregado', cancelado: 'Cancelado', devuelto: 'Devuelto' };
-const SECC = { resumen: 'Resumen', pedidos: 'Pedidos', productos: 'Productos', envios: 'Envíos', cupones: 'Cupones', clientes: 'Clientes', resenas: 'Opiniones', equipo: 'Equipo', config: 'Tienda', registro: 'Actividad' };
+const SECC = { resumen: 'Resumen', pedidos: 'Pedidos', productos: 'Productos', envios: 'Envíos', cupones: 'Cupones', clientes: 'Clientes', resenas: 'Opiniones', equipo: 'Equipo', config: 'Tienda', legales: 'Legales', registro: 'Actividad' };
 let yo, dias = 30, reloj, F = { estado: '', q: '' }, turno = 0;
 
 async function api(ruta, method = 'GET', body) {
@@ -100,9 +101,18 @@ const P = {
     const { config: c } = await api('admin/config');
     return [tope('Tienda') + `<form id="f"><h2>Textos</h2><div class="g">${campo('nombre', 'Nombre de la tienda', c.nombre, 'required maxlength="60"')}${campo('whatsapp', 'WhatsApp (ej. 56912345678)', c.whatsapp)}<label class="todo">Título principal<input name="titulo" value="${esc(c.titulo)}" required maxlength="120"></label><label class="todo">Texto de portada<textarea name="texto" maxlength="300">${esc(c.texto)}</textarea></label><label class="todo">Anuncio superior (vacío = oculto)<input name="anuncio" value="${esc(c.anuncio)}" maxlength="160"></label></div>
       <h2>Colores</h2><div class="g">${campo('colorPrincipal', 'Principal', c.colorPrincipal, 'type="color"')}${campo('colorOscuro', 'Oscuro', c.colorOscuro, 'type="color"')}${campo('colorBoton', 'Botones', c.colorBoton, 'type="color"')}</div>
-      <h2>Datos del vendedor</h2><p class="soft">Se muestran al pie de la tienda y en las políticas. Mostrar quién vende es de lo que más confianza da.</p><div class="g">${campo('razonSocial', 'Nombre o razón social', c.razonSocial)}${campo('rut', 'RUT', c.rut)}${campo('correo', 'Correo de contacto', c.correo, 'type="email"')}${campo('horario', 'Horario de atención', c.horario)}<label class="todo">Dirección comercial<input name="direccion" value="${esc(c.direccion)}" maxlength="200"></label></div>
-      <h2>Ventas y pagos</h2><div class="g">${num('gratisDesde', 'Envío gratis desde (0 = nunca)', c.gratisDesde)}<div>${ck('contraEntrega', 'Contra entrega', c.contraEntrega)}${ck('transferencia', 'Transferencia', c.transferencia)}${ck('abierta', 'Recibir pedidos', c.abierta)}</div><label class="todo">Datos para transferir (solo los ve quien compra con transferencia)<textarea name="datosTransferencia" maxlength="600">${esc(c.datosTransferencia)}</textarea></label></div><p class="err" role="alert"></p><button class="b" type="submit">Guardar cambios</button></form>`,
+      <h2>Datos del vendedor</h2><p class="soft">Se muestran al pie de la tienda y en las políticas. Mostrar quién vende es de lo que más confianza da.</p><div class="g">${campo('razonSocial', 'Nombre o razón social', c.razonSocial)}${campo('rut', 'RUT', c.rut)}${campo('correo', 'Correo de contacto', c.correo, 'type="email"')}${campo('horario', 'Horario de atención', c.horario)}${campo('representante', 'Representante legal (si es empresa)', c.representante)}${campo('plazo', 'Plazo de entrega (ej. 3 a 7 días hábiles)', c.plazo)}<label class="todo">Dirección comercial<input name="direccion" value="${esc(c.direccion)}" maxlength="200"></label></div>
+      <h2>Aviso de cookies</h2><div class="g"><label class="todo">Texto del aviso<textarea name="avisoCookies" maxlength="300">${esc(c.avisoCookies)}</textarea></label>${ck('mostrarAviso', 'Mostrar el aviso', c.mostrarAviso)}</div><p class="soft">La tienda solo usa cookies necesarias. Si algún día agregas el píxel de Meta, TikTok o Google Analytics, primero hay que pedir permiso al visitante.</p>
+      <h2 style="margin-top:22px">Ventas y pagos</h2><div class="g">${num('gratisDesde', 'Envío gratis desde (0 = nunca)', c.gratisDesde)}<div>${ck('contraEntrega', 'Contra entrega', c.contraEntrega)}${ck('transferencia', 'Transferencia', c.transferencia)}${ck('abierta', 'Recibir pedidos', c.abierta)}</div><label class="todo">Datos para transferir (solo los ve quien compra con transferencia)<textarea name="datosTransferencia" maxlength="600">${esc(c.datosTransferencia)}</textarea></label></div><p class="err" role="alert"></p><button class="b" type="submit">Guardar cambios</button></form>`,
     () => guarda($('f'), v => api('admin/config', 'PUT', v))];
+  },
+
+  async legales() {
+    const { documentos: l, valores: v, nombres: n, faltan } = await api('admin/legales');
+    return [tope('Legales') + (faltan.length ? `<div class="caja"><strong>Faltan datos para vender</strong><p>Completa en Tienda: ${faltan.map(k => n[k]).join(', ')}. Mientras falten, esas líneas no aparecen en los textos.</p><a class="b s" href="#config" style="margin-top:12px">Completar datos</a></div>` : '') +
+      `<p class="soft" style="max-width:65ch;margin-bottom:18px">Estos textos son un punto de partida, no asesoría legal. Cada cambio guarda una versión nueva y cada pedido registra la que aceptó el cliente. El aviso de cookies se edita en Tienda.</p>` +
+      tabla(['Documento', '>'], l.map(d => `<tr><td><strong>${esc(d.titulo)}</strong><br><span class="soft">${d.version ? 'Versión ' + d.version : 'Texto inicial'}, ${new Date(d.fecha).toLocaleDateString('es-CL')}</span></td><td class="n"><a class="b s" href="/politicas#${d.id}" target="_blank" rel="noopener">Ver</a> <button class="b s" type="button" data-l="${d.id}">Editar</button></td></tr>`), ''),
+    () => V.querySelectorAll('[data-l]').forEach(b => b.onclick = () => legal(l.find(d => d.id === b.dataset.l), v, n))];
   },
 
   async registro() {
@@ -115,13 +125,28 @@ function pedido(o) {
   const ad = yo.rol !== 'operador', cerrado = ['cancelado', 'devuelto'].includes(o.status);
   const datos = [`Nombre: ${o.name}`, `Celular: ${o.phone}`, `Dirección: ${o.address}`, `Comuna: ${o.comuna}`, `Región: ${o.region}`, o.notes && `Referencias: ${o.notes}`, `Productos: ${o.items.map(i => `${i.qty} x ${i.name}`).join(', ')}`, o.payment === 'Contra entrega' ? `Cobrar al entregar: ${clp(o.total)}` : 'Pago por transferencia: no cobrar al entregar'].filter(Boolean).join('\n');
   const msj = `Hola ${o.name.split(' ')[0]}, te escribimos por tu pedido #${o.id + 1000}: ${o.items.map(i => `${i.qty} x ${i.name}`).join(', ')}. Total: ${clp(o.total)}. ¿Confirmas la entrega en ${o.address}, ${o.comuna}?`;
+  const u = location.origin + '/politicas', conf = `Hola ${o.name.split(' ')[0]}, esta es la confirmación escrita de tu compra.\n\nPedido #${o.id + 1000}, ${fecha(o.created_at)}\n${o.items.map(i => `${i.qty} x ${i.name}: ${clp(i.price * i.qty)}`).join('\n')}${o.discount ? `\nDescuento: -${clp(o.discount)}` : ''}\nEnvío: ${clp(o.shipping)}\nTotal: ${clp(o.total)}\nPago: ${o.payment.toLowerCase()}\nEntrega: ${o.address}, ${o.comuna}, ${o.region}\n\nTienes 10 días desde que lo recibes para arrepentirte y 6 meses de garantía legal si sale con fallas.\nCondiciones: ${u}#terminos\nCambios y garantía: ${u}#cambios`;
   abre(`<div class="top"><h1>Pedido #${o.id + 1000}</h1><button class="b s" type="button" id="x">Cerrar</button></div>
-    <div class="caja" style="white-space:pre-line;overflow-wrap:anywhere">${esc(datos)}</div><div class="acc"><button class="b s" type="button" id="cp">Copiar para Dropi</button><a class="b s" target="_blank" rel="noopener" href="https://wa.me/56${esc(o.phone)}?text=${encodeURIComponent(msj)}">Confirmar por WhatsApp</a></div>
+    <div class="caja" style="white-space:pre-line;overflow-wrap:anywhere">${esc(datos)}</div><div class="acc"><button class="b s" type="button" id="cp">Copiar para Dropi</button><a class="b s" target="_blank" rel="noopener" href="https://wa.me/56${esc(o.phone)}?text=${encodeURIComponent(msj)}">Confirmar por WhatsApp</a><a class="b s" target="_blank" rel="noopener" href="https://wa.me/56${esc(o.phone)}?text=${encodeURIComponent(conf)}">Enviar comprobante</a></div><p class="soft" style="margin-top:8px">Envía siempre el comprobante: sin confirmación escrita, el plazo para arrepentirse sube de 10 a 90 días.</p>
     <div class="caja">${o.items.map(i => `${i.qty} x ${esc(i.name)}: ${clp(i.price * i.qty)}`).join('<br>')}<br>${o.discount ? `Descuento ${esc(o.coupon)}: −${clp(o.discount)}<br>` : ''}Envío: ${clp(o.shipping)}<br><strong>Total: ${clp(o.total)}</strong>${ad ? `<br><span class="soft">Ganancia estimada: ${clp(o.total - o.cost - o.ship_cost)}</span>` : ''}<br><span class="soft">${esc(o.email)}</span></div>
     <form id="fp"><div class="g"><label>Estado<select name="status" ${cerrado ? 'disabled' : ''}>${Object.entries(ESTADO).map(([k, t]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${campo('dropi_order', 'N.º de orden en Dropi', o.dropi_order)}${campo('courier', 'Courier', o.courier, 'list="cs"')}<datalist id="cs"><option>Starken<option>Chilexpress<option>Blue Express<option>Correos de Chile</datalist>${campo('tracking', 'N.º de seguimiento', o.tracking)}${ad ? num('ship_cost', 'Costo real del envío', o.ship_cost) : ''}${ck('paid', 'Pago recibido', o.paid)}<label class="todo">Nota interna<textarea name="internal_note" maxlength="1000">${esc(o.internal_note)}</textarea></label></div><p class="soft">Al cancelar, el stock vuelve al catálogo y el pedido no se puede reabrir.</p><p class="err" role="alert"></p><button class="b" type="submit" style="margin-top:12px">Guardar pedido</button></form>`);
   $('x').onclick = () => D.close();
   $('cp').onclick = async () => { try { await navigator.clipboard.writeText(datos); avisa('Datos copiados'); } catch { avisa('No se pudo copiar. Selecciona el texto.'); } };
   guarda($('fp'), v => api('admin/pedidos/' + o.id, 'PUT', v), 'Pedido actualizado');
+}
+
+function legal(d, v, n) {
+  abre(`<div class="top"><h1>${esc(d.titulo)}</h1><button class="b s" type="button" id="x">Cerrar</button></div><form id="fp"><label>Título<input name="titulo" value="${esc(d.titulo)}" required maxlength="100"></label>
+    <div class="acc" style="margin:14px 0"><button class="b s" type="button" id="vEd" aria-pressed="true">Escribir</button><button class="b s" type="button" id="vVi" aria-pressed="false">Vista previa</button></div>
+    <div id="ed"><textarea name="texto" id="lt" aria-label="Texto" style="min-height:46vh" maxlength="30000">${esc(d.texto)}</textarea><p class="soft">Usa ## para títulos, - para listas y **texto** para negrita.</p>
+    <p style="margin:12px 0 6px"><strong>Datos automáticos</strong></p><div class="acc">${Object.keys(n).map(k => `<button class="b s" type="button" data-v="${k}" style="min-height:40px;padding:0 12px;font-weight:500">${esc(n[k])}${v[k] ? '' : ' (vacío)'}</button>`).join('')}</div></div>
+    <div id="vi" class="caja" hidden></div><p class="err" role="alert"></p><div class="acc" style="margin-top:14px"><button class="b" type="submit">Publicar versión</button><button class="b s" type="button" id="orig">Cargar texto original</button></div></form>`);
+  const t = $('lt'), ve = x => { $('ed').hidden = x; $('vi').hidden = !x; $('vEd').setAttribute('aria-pressed', !x); $('vVi').setAttribute('aria-pressed', x); };
+  $('x').onclick = () => D.close(); $('vEd').onclick = () => ve(false);
+  $('vVi').onclick = () => { $('vi').innerHTML = formato(t.value.split('\n').filter(l => ![...l.matchAll(/\{\{(\w+)\}\}/g)].some(m => !v[m[1]])).map(l => l.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k])).join('\n')); ve(true); };
+  $('orig').onclick = () => { t.value = d.base; ve(false); avisa('Texto original cargado. Falta publicarlo.'); };
+  D.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { t.setRangeText(`{{${b.dataset.v}}}`, t.selectionStart, t.selectionEnd, 'end'); t.focus(); });
+  guarda($('fp'), x => api('admin/legales/' + d.id, 'PUT', x), 'Nueva versión publicada');
 }
 
 function producto(p, l) {
