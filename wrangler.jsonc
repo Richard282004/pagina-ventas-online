@@ -4,6 +4,14 @@
   "compatibility_date": "2026-01-01",
   // Conserva las variables que configures en el panel de Cloudflare.
   "keep_vars": true,
+  // Sin direcciones de versiones antiguas: usarían la base de datos real con código viejo.
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // Intentos por minuto y por IP.
+  "ratelimits": [
+    { "name": "LIMITE_SENSIBLE", "namespace_id": "28200401", "simple": { "limit": 20, "period": 60 } },
+    { "name": "LIMITE_GENERAL", "namespace_id": "28200402", "simple": { "limit": 300, "period": 60 } }
+  ],
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/auth/*"] },
   // Sin database_id: Cloudflare crea la base en la primera publicación.
   "d1_databases": [{ "binding": "DB", "database_name": "pagina-ventas-online" }]

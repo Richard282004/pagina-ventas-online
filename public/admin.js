@@ -45,7 +45,7 @@ const P = {
   },
 
   async pedidos() {
-    const trae = n => api(`admin/pedidos?estado=${F.estado}&q=${encodeURIComponent(F.q)}&desde=${n}`);
+    const trae = n => api('admin/pedidos', 'POST', { estado: F.estado, q: F.q, desde: n });
     const r = await trae(0); let l = r.pedidos;
     const filas = x => x.map(o => `<tr><td><strong>#${o.id + 1000}</strong><br><span class="soft">${fecha(o.created_at)}</span></td><td>${esc(o.name)}<br><span class="soft">${esc(o.comuna)}, ${esc(o.region)}</span></td><td><span class="e ${o.status}">${ESTADO[o.status]}</span></td><td>${esc(o.payment)}<br><span class="soft">${o.paid ? 'Pagado' : 'Sin pagar'}</span></td><td class="n"><strong>${clp(o.total)}</strong></td><td class="n"><button class="b s" type="button" data-id="${o.id}">Gestionar</button></td></tr>`);
     return [tope('Pedidos', yo.rol === 'operador' ? '' : '<a class="b s" href="/api/admin/exportar">Exportar a Excel (CSV)</a>') +
@@ -180,7 +180,7 @@ $('salir').onclick = async () => { try { await api('salir', 'POST', {}); locatio
 addEventListener('hashchange', muestra);
 try {
   yo = (await api('yo')).usuario;
-  if (!yo) V.innerHTML = '<h1>Entra al panel</h1><p style="margin:12px 0 20px">Usa la cuenta de Google que tiene permiso.</p><a class="b" href="/auth/google?volver=/admin">Continuar con Google</a>';
+  if (!yo || yo.vencido) V.innerHTML = '<h1>Entra al panel</h1><p style="margin:12px 0 20px">Usa la cuenta de Google que tiene permiso. Por seguridad, el acceso dura 24 horas.</p><a class="b" href="/auth/google?volver=/admin">Continuar con Google</a>';
   else if (!yo.rol) V.innerHTML = `<h1>Sin acceso</h1><p style="margin-top:12px">${esc(yo.email)} no tiene permiso para entrar. Pídeselo al dueño de la tienda.</p>`;
   else { await muestra(); if (yo.rol !== 'operador' && location.hash.slice(1) && location.hash !== '#resumen') api('admin/resumen?dias=7').then(r => insignia(r.nuevos)).catch(() => { }); }
 } catch (e) { V.innerHTML = `<p class="err">${esc(e.message)}</p>`; }

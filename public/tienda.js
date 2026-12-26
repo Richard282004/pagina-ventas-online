@@ -34,7 +34,7 @@ function portada() {
   const cs = [...new Set(T.productos.map(p => p.category))];
   $('cats').hidden = cs.length < 2;
   $('catsL').innerHTML = cs.map(c => { const p = T.productos.find(x => x.category === c); return `<button type="button" data-cat="${esc(c)}" data-ir style="background:${esc(p.color)}">${arte(p)}<span>${esc(c)}</span></button>`; }).join('');
-  const v = T.productos.filter(p => p.sold && p.stock).sort((a, b) => b.sold - a.sold).slice(0, 8);
+  const v = T.productos.filter(p => p.top && p.stock).sort((a, b) => a.top - b.top);
   $('vend').hidden = v.length < 3; $('vendL').innerHTML = v.map(tarjeta).join('');
   $('ops').hidden = !T.resenas.length;
   $('opsL').innerHTML = T.resenas.slice(0, 12).map(opinion).join('');
@@ -93,7 +93,7 @@ function ver(id) {
 }
 async function cuenta() {
   if (!yo) { location.href = '/auth/google'; return; }
-  $('quien').textContent = yo.email; $('irPanel').hidden = !yo.rol; $('mios').textContent = 'Cargando tus pedidos…';
+  $('quien').textContent = yo.email; $('irPanel').hidden = !yo.rol && !yo.vencido; $('mios').textContent = 'Cargando tus pedidos…';
   if (!$('perfil').open) $('perfil').showModal();
   try {
     const { pedidos, opinados } = await api('pedidos'), ya = new Set(opinados);
@@ -119,6 +119,7 @@ $('borrar').onsubmit = async e => {
 };
 $('okCookies').onclick = () => { $('cookies').hidden = true; try { localStorage.setItem('aviso-cookies', '1'); } catch { } };
 $('salir').onclick = async () => { try { await api('salir', {}); location.reload(); } catch (e) { avisa(e.message); } };
+$('salirTodas').onclick = async () => { try { await api('salir', { todas: true }); location.reload(); } catch (e) { avisa(e.message); } };
 $('buscar').oninput = () => { if (cat !== 'Todos') { cat = 'Todos'; filtros(); } grilla(); };
 $('buscar').onkeydown = e => { if (e.key === 'Enter') $('productos').scrollIntoView(); }; $('orden').onchange = grilla;
 $('region').onchange = () => { pagos(); pinta(); };

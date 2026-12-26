@@ -20,6 +20,9 @@ Tienda con panel de administración. Cloudflare Workers + D1, JavaScript sin fra
 - Nada inventado en la tienda: sin reseñas, cantidad de clientes, stock ni descuentos falsos. Las opiniones salen solo de pedidos entregados.
 - Solo hay cookies necesarias. No agregues analítica, píxeles ni recursos de otros sitios sin pedir consentimiento antes de cargarlos y sin actualizar los textos legales.
 - En celular respeta `env(safe-area-inset-*)`, campos de 16px y botones de 44px.
+- Texto de clientes siempre por `texto()`, cuerpos por `cuerpo()` o `bytes()`, y rutas que se puedan adivinar por `limita()`.
+- Nada de datos personales en direcciones ni en `console`.
+- Antes de unir un cambio corre `npm test` y `npm run seguridad`.
 - Roles: `dueno` (variable OWNER_EMAIL), `admin`, `operador` (solo pedidos, sin ver costos).
 
 ## Probar

@@ -87,6 +87,7 @@ WhatsApp: {{whatsapp}}
 - **Cuenta:** nombre, correo e identificador de tu cuenta de Google, para que entres y veas tus pedidos. No recibimos tu contraseña.
 - **Pedido:** nombre, celular, dirección, comuna, región, referencias y productos, para vender, entregar y atender cambios o garantías.
 - **Opiniones:** tu calificación y comentario, que publicamos con tu nombre, la inicial de tu apellido y tu comuna.
+- **Registros técnicos:** dirección IP y datos de conexión, para proteger la tienda de abusos y corregir errores.
 No usamos tus datos para publicidad ni los vendemos.
 
 ## Por qué podemos usarlos
@@ -115,8 +116,8 @@ Las explicamos en [Cookies](/politicas#cookies).` },
   cookies: { titulo: 'Cookies', texto: `Usamos solo lo necesario para que la tienda funcione. No usamos cookies de publicidad ni de estadísticas.
 
 ## Qué guardamos en tu navegador
-- **sesion:** mantiene tu cuenta abierta. Dura 30 días o hasta que cierres sesión.
-- **oauth:** protege el ingreso con Google. Dura 10 minutos.
+- **Sesión:** mantiene tu cuenta abierta. Dura 30 días o hasta que cierres sesión.
+- **Ingreso con Google:** protege el ingreso con Google. Dura 10 minutos.
 - **Carrito:** recuerda los productos que elegiste. Queda en tu navegador hasta que lo vacíes.
 - **Aviso de cookies:** recuerda que ya leíste el aviso.
 

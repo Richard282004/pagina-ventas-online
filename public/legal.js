@@ -1,6 +1,6 @@
 // Formato simple y seguro: ## título, - lista, **negrita** y [texto](enlace). Todo lo demás se muestra como texto.
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const linea = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\[([^\]]+)\]\(((?:https:\/\/|mailto:|\/(?!\/))[^\s)]*)\)/g, '<a href="$2">$1</a>');
+const linea = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\[([^\]]+)\]\(((?:https:\/\/|mailto:|\/(?![\/\\]))[^\s)]*)\)/g, '<a href="$2">$1</a>');
 export function formato(t) {
   let h = '', lista = false;
   for (const l of t.split('\n').map(x => x.trim())) {
