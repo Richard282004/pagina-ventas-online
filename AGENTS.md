@@ -1,0 +1,23 @@
+# Tienda online
+
+Tienda con panel de administración. Cloudflare Workers + D1, JavaScript sin framework ni compilación. Textos en español de Chile, precios en pesos enteros.
+
+- `src/worker.js`: login con Google, permisos, API de la tienda y del panel.
+- `schema.sql`: base de datos inicial. Se aplica sola en la primera visita.
+- `public/index.html` y `public/tienda.js`: tienda. `public/admin.html` y `public/admin.js`: panel.
+- `pruebas/api.py`: pruebas de compra, stock y permisos.
+
+## Reglas
+- Cada cambio en `main` se publica solo. Para cambios grandes usa una rama y un pull request.
+- No edites `schema.sql` una vez publicado. Para cambiar la base, agrega un SQL al final de `MIGRACIONES` en `worker.js`, sin borrar datos.
+- Precios, envío, descuentos, stock y permisos se validan siempre en el servidor.
+- Todo dato que se muestre en HTML pasa por `esc()`. Las consultas usan `bind()`.
+- La seguridad del contenido (`public/_headers`) no permite scripts en línea.
+- Nunca subas claves ni `.dev.vars`. Los secretos viven en Cloudflare.
+- Roles: `dueno` (variable OWNER_EMAIL), `admin`, `operador` (solo pedidos, sin ver costos).
+
+## Probar
+1. Copia `.dev.vars.example` a `.dev.vars` y pon `OWNER_EMAIL=duena@ejemplo.cl`.
+2. `npm install`, `npm run dev`, abre `http://localhost:8787` y luego `npm run ejemplo`.
+3. Entra sin Google en `/auth/dev?email=duena@ejemplo.cl&volver=/admin` (solo funciona en localhost).
+4. `npm test` con una base local nueva (borra `.wrangler` para reiniciarla).

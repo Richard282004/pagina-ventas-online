@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tienda Lúcuma</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#211025);--ink:light-dark(#2b1230,#fbeede);--soft:light-dark(#6a5470,#cdb7ce);--line:light-dark(#e6dce8,#4b3251);--panel:light-dark(#fff,#2f1a35);--luc:#f5ab3d;--plum:#2b1230;--red:#c9264f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Gabarito,Figtree,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h2{font-size:clamp(28px,4vw,40px)}p{margin:0}
+.band{padding:clamp(32px,5vw,64px) max(16px,calc((100% - 1200px)/2))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border:0;border-radius:12px;background:var(--red);color:#fff;font-weight:700;text-decoration:none;text-align:center}
+.btn:hover{filter:brightness(.88)}.btn:disabled{opacity:.5;cursor:default}.btn.alt{background:transparent;color:inherit;border:2px solid currentColor}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+#anuncio{background:var(--red);color:#fff;text-align:center;padding:8px 16px;font-weight:600}
+header{position:sticky;top:0;z-index:5;background:var(--plum);color:#fff;display:flex;align-items:center;gap:20px;padding:10px max(16px,calc((100% - 1200px)/2))}
+header a{color:#fff;text-decoration:none}.logo{font:800 24px Gabarito,sans-serif;margin-right:auto}
+nav{display:flex;gap:20px}nav a{padding:10px 0}nav a:hover{text-decoration:underline}
+#cuentaBtn{min-height:44px;border:0;background:transparent;color:#fff;font-weight:600;white-space:nowrap}
+#abrir{min-height:44px;border:0;border-radius:12px;background:var(--luc);color:var(--plum);font-weight:700;padding:0 16px;white-space:nowrap}
+.hero{background:var(--luc);color:var(--plum);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:center;padding-block:0}
+.hero>div{padding-block:36px}.hero h1{font-size:clamp(34px,5vw,52px);font-weight:800}.hero p{font-size:18px;margin:16px 0 24px;max-width:42ch}
+.hero svg{display:block;width:100%;align-self:end}
+@media(max-width:640px){nav{display:none}header{gap:8px}.hero{grid-template-columns:minmax(0,1fr);gap:0}.hero>div{padding-bottom:8px}}
+</style>
+<p id="anuncio" hidden></p>
+<header>
+  <a class="logo" href="#inicio" data-nombre>Lúcuma</a>
+  <nav aria-label="Principal"><a href="#productos">Productos</a><a href="#compra">Cómo comprar</a><a href="#ayuda">Ayuda</a></nav>
+  <button id="cuentaBtn" type="button">Entrar</button>
+  <button id="abrir" type="button">Carrito (<span id="cuenta">0</span>)</button>
+</header>
+<main>
+<section class="band hero" id="inicio">
+  <div>
+    <h1 id="titulo">Regalos y accesorios que dan ganas de quedarse</h1>
+    <p id="bajada">Elige lo que te gusta, compra con tu cuenta y sigue tu pedido desde aquí.</p>
+    <a class="btn" href="#productos">Ver productos</a>
+  </div>
+  <svg viewBox="0 0 600 440" role="img" aria-label="Repisa con una lámpara, un joyero, una botella, un reloj y un parlante">
+    <defs>
+      <symbol id="lampara" viewBox="0 0 200 200"><path d="M62 28h76l26 76H36z" fill="#c9264f"/><path d="M108 28h30l26 76h-46z" fill="#a01a3c"/><path d="M94 104h12v66H94z" fill="#2b1230"/><ellipse cx="100" cy="104" rx="64" ry="9" fill="#ffe3a6"/><path d="M62 184c0-14 16-20 38-20s38 6 38 20z" fill="#2b1230"/></symbol>
+      <symbol id="joyero" viewBox="0 0 200 200"><path d="M32 82l14-46h108l14 46z" fill="#8f3b76"/><path d="M48 76l9-32h86l9 32z" fill="#f6d9e6"/><rect x="26" y="82" width="148" height="102" rx="10" fill="#b5528f"/><path d="M142 82h22a10 10 0 0 1 10 10v82a10 10 0 0 1-10 10h-22z" fill="#8f3b76"/><path d="M26 132h148" stroke="#6d2959" stroke-width="4"/><circle cx="96" cy="108" r="6" fill="#ffd27a"/><circle cx="96" cy="158" r="6" fill="#ffd27a"/></symbol>
+      <symbol id="botella" viewBox="0 0 200 200"><rect x="78" y="14" width="44" height="30" rx="6" fill="#2b1230"/><path d="M76 44h48c4 14 14 18 14 36v92a12 12 0 0 1-12 12H74a12 12 0 0 1-12-12V80c0-18 10-22 14-36z" fill="#1f8a8c"/><path d="M116 44h8c4 14 14 18 14 36v92a12 12 0 0 1-12 12h-14z" fill="#156567"/><rect x="74" y="84" width="8" height="78" rx="4" fill="#8bd6d2"/></symbol>
+      <symbol id="reloj" viewBox="0 0 200 200"><path d="M74 8h52l6 54H68zM68 138h64l-6 54H74z" fill="#6b3a2a"/><path d="M108 8h18l6 54h-22zM110 138h22l-6 54h-18z" fill="#4d271b"/><circle cx="100" cy="100" r="54" fill="#e8b04a"/><circle cx="100" cy="100" r="43" fill="#fffaf0"/><path d="M100 100V70M100 100l20 12" stroke="#2b1230" stroke-width="6" stroke-linecap="round"/><circle cx="100" cy="100" r="5" fill="#c9264f"/></symbol>
+      <symbol id="parlante" viewBox="0 0 200 200"><rect x="42" y="22" width="116" height="162" rx="22" fill="#3b4a9c"/><path d="M128 22h8a22 22 0 0 1 22 22v118a22 22 0 0 1-22 22h-8z" fill="#2a3677"/><circle cx="96" cy="126" r="38" fill="#1b2352"/><circle cx="96" cy="126" r="18" fill="#f5ab3d"/><circle cx="96" cy="60" r="18" fill="#1b2352"/><circle cx="96" cy="60" r="7" fill="#f5ab3d"/></symbol>
+      <symbol id="mochila" viewBox="0 0 200 200"><path d="M76 36c0-28 48-28 48 0" fill="none" stroke="#2b1230" stroke-width="9"/><path d="M42 82c0-34 24-52 58-52s58 18 58 52v88a14 14 0 0 1-14 14H56a14 14 0 0 1-14-14z" fill="#d9622b"/><path d="M128 36c20 8 30 24 30 46v88a14 14 0 0 1-14 14h-16z" fill="#ae4719"/><rect x="60" y="108" width="80" height="58" rx="10" fill="#f08a4f"/><path d="M60 126h80" stroke="#8a3511" stroke-width="5"/><path d="M58 84h84" stroke="#8a3511" stroke-width="5"/></symbol>
+      <symbol id="aros" viewBox="0 0 200 200"><g fill="none" stroke-linecap="round"><path d="M62 52c0-20 18-20 18-4M126 52c0-20 18-20 18-4" stroke="#8b6420" stroke-width="5"/><circle cx="66" cy="110" r="36" stroke="#d99b2b" stroke-width="13"/><circle cx="134" cy="110" r="36" stroke="#d99b2b" stroke-width="13"/><path d="M42 98a28 28 0 0 1 16-15M110 98a28 28 0 0 1 16-15" stroke="#ffe6a8" stroke-width="5"/></g><circle cx="66" cy="152" r="11" fill="#c9264f"/><circle cx="134" cy="152" r="11" fill="#c9264f"/></symbol>
+      <symbol id="collar" viewBox="0 0 200 200"><path d="M34 22c4 72 34 104 66 104s62-32 66-104" fill="none" stroke="#d99b2b" stroke-width="7" stroke-dasharray="2 10" stroke-linecap="round"/><path d="M100 122l28 26-28 38-28-38z" fill="#1f8a8c"/><path d="M100 122l28 26-28 38z" fill="#156567"/><path d="M100 122l-28 26h28z" fill="#8bd6d2"/></symbol>
+      <symbol id="caja" viewBox="0 0 200 200"><path d="M30 70l70-34 70 34v78l-70 36-70-36z" fill="#d99b5b"/><path d="M100 104l70-34v78l-70 36z" fill="#b3763a"/><path d="M30 70l70-34 70 34-70 34z" fill="#efbf86"/></symbol>
+    </defs>
+    <circle cx="330" cy="210" r="205" fill="#ffc768"/>
+    <path d="M118 126L20 372h300L222 126z" fill="#ffe3a6" opacity=".55"/>
+    <use href="#lampara" x="50" y="54" width="250" height="250" transform="translate(-5 85)"/>
+    <use href="#botella" x="238" y="170" width="205" height="205"/>
+    <use href="#joyero" x="376" y="186" width="190" height="190"/>
+    <use href="#reloj" x="410" y="62" width="122" height="122"/>
+    <path d="M388 184h166v12H388z" fill="#8a3511"/>
+    <path d="M0 366h600v22H0z" fill="#8a3511"/><path d="M0 388h600v52H0z" fill="#e2922a"/>
+  </svg>
+</section>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between;margin-bottom:20px}
+.nota{color:var(--soft);font-size:14px;margin-top:6px}
+.filtros{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:24px}
+.filtros button{min-height:44px;border:2px solid var(--line);background:transparent;border-radius:12px;padding:0 16px;font-weight:600}
+.filtros button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.campos{display:flex;gap:10px;flex-wrap:wrap}
+input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--panel)}
+.campos input{width:200px}.campos select{width:180px}
+#grilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:28px 20px}
+@media(max-width:600px){#grilla{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}.campos,.campos input,.campos select{width:100%}}
+article{display:flex;flex-direction:column}
+.foto{border:0;padding:12%;border-radius:16px;display:block;width:100%}.foto svg,.foto img{display:block;width:100%;aspect-ratio:1;object-fit:cover;transition:transform .2s}.foto:has(img){padding:0;overflow:hidden}.foto:hover>*{transform:scale(1.05)}
+article h3{font-size:19px;margin:12px 0 4px}.precio{font-weight:700;font-size:18px;margin-bottom:12px}
+article .btn{margin-top:auto;padding:0 12px}
+</style>
+<section class="band" id="productos">
+  <div class="top">
+    <div><h2>Productos</h2></div>
+    <div class="campos">
+      <input id="buscar" type="search" placeholder="Buscar" aria-label="Buscar productos">
+      <select id="orden" aria-label="Ordenar"><option value="">Destacados</option><option value="menor">Menor precio</option><option value="mayor">Mayor precio</option></select>
+    </div>
+  </div>
+  <div class="filtros" id="filtros" role="group" aria-label="Categorías"></div>
+  <div id="grilla" aria-live="polite"></div>
+</section>
+
+<style>
+.compra{background:var(--plum);color:#fff}.compra ol{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:28px}
+.compra h3{font-size:22px;color:var(--luc);margin-bottom:8px}
+.ayuda{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:32px}@media(max-width:760px){.ayuda{grid-template-columns:minmax(0,1fr)}}
+details{border-bottom:2px solid var(--line)}summary{padding:16px 0;font-weight:700;font-size:18px;cursor:pointer}details p{padding-bottom:18px;max-width:65ch}
+footer{background:var(--luc);color:var(--plum);display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;align-items:center;padding-block:28px!important}footer a{color:inherit;display:inline-block;padding:10px 0;margin-right:16px}
+</style>
+<section class="band compra" id="compra">
+  <h2>Cómo comprar</h2>
+  <ol>
+    <li><h3>Arma tu carrito</h3><p>Agrega los productos y ajusta las cantidades cuando quieras.</p></li>
+    <li><h3>Deja tus datos</h3><p>Calculamos el envío según tu región antes de que confirmes.</p></li>
+    <li><h3>Sigue tu pedido</h3><p>En tu cuenta ves el estado y el número de seguimiento.</p></li>
+  </ol>
+</section>
+<section class="band ayuda" id="ayuda">
+  <div><h2>Envíos, cambios y garantía</h2></div>
+  <div>
+    <details open><summary>¿Cuánto cuesta el envío?</summary><p id="txtEnvio"></p></details>
+    <details><summary>¿Cómo puedo pagar?</summary><p>Contra entrega o transferencia, según lo que esté disponible en tu región. Verás las opciones antes de confirmar.</p></details>
+    <details><summary>¿Puedo arrepentirme de la compra?</summary><p>En compras a distancia, la ley chilena contempla un plazo de 10 días desde que recibes el producto para retractarte, con las excepciones que ella establece. Escríbenos y te explicamos cómo devolverlo.</p></details>
+    <details><summary>¿Qué pasa si llega con fallas?</summary><p>Los productos nuevos tienen garantía legal de 6 meses. Si vienen con una falla, puedes elegir entre cambio, reparación o devolución del dinero.</p></details>
+  </div>
+</section>
+</main>
+<footer class="band"><strong class="logo" data-nombre>Lúcuma</strong><div><a href="#productos">Productos</a><a href="#ayuda">Envíos y cambios</a></div></footer>
+
+<style>
+dialog{border:0;padding:0;background:var(--panel);color:var(--ink);max-width:none;max-height:none}dialog::backdrop{background:#1a0a1ecc}
+#carro,#perfil{position:fixed;inset:0 0 0 auto;margin:0;width:min(480px,100%);height:100%;overflow-y:auto;padding:20px}
+#ficha{margin:auto;width:min(760px,calc(100% - 32px));max-height:calc(100% - 32px);overflow-y:auto;border-radius:18px}
+.fila{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.x{min-width:44px;min-height:44px;border:0;background:transparent;font-weight:700;text-decoration:underline}
+.item{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0;border-bottom:2px solid var(--line)}
+.item>svg,.item>img{object-fit:cover;width:72px;height:72px;border-radius:10px;padding:8px}
+.cant{display:flex;align-items:center;gap:4px}.cant button{width:44px;height:44px;border:2px solid var(--line);border-radius:10px;background:transparent;font-weight:700}.cant span{min-width:28px;text-align:center}
+form{display:grid;gap:14px;margin-top:22px}label{font-weight:600;display:grid;gap:5px}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:0}.op{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500}.op input{width:20px;min-height:20px;accent-color:var(--red)}
+.tot{border-top:2px solid var(--line);padding-top:12px;display:grid;gap:4px}.tot .fila:last-child{font:800 24px Gabarito,sans-serif}
+.err{color:light-dark(#b01c40,#ff9db3);font-weight:600}
+.mio{border-bottom:2px solid var(--line);padding:16px 0}.est{font-weight:700;color:light-dark(#b01c40,#ff9db3)}
+#banco{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;border:2px solid var(--line);border-radius:12px;padding:14px;margin:16px 0}
+#listo .btn{width:100%}
+.det{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}.det>svg,.det>img{display:block;width:100%;aspect-ratio:1;object-fit:cover}.det>svg{padding:12%}.det>div{padding:24px;display:flex;flex-direction:column;gap:14px}.det h2{font-size:30px}
+#aviso{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:12px;font-weight:600;z-index:9;width:max-content;max-width:calc(100% - 32px)}
+</style>
+<dialog id="ficha" aria-label="Detalle del producto"></dialog>
+<dialog id="carro" aria-labelledby="tCarro">
+  <div class="fila"><h2 id="tCarro">Tu carrito</h2><button class="x" type="button" data-cerrar>Cerrar</button></div>
+  <div id="items"></div>
+  <div id="totales">
+    <div class="fila" style="margin:18px 0 4px"><input id="cupon" placeholder="Cupón de descuento" aria-label="Cupón de descuento" autocomplete="off"><button class="btn alt" id="aplicar" type="button">Aplicar</button></div>
+    <p class="err" id="errorCupon" role="alert"></p>
+    <div class="tot"><div class="fila"><span>Productos</span><span id="sub"></span></div><div class="fila" id="filaDes" hidden><span>Descuento</span><span id="des"></span></div><div class="fila"><span>Envío</span><span id="env"></span></div><div class="fila"><span>Total</span><span id="total"></span></div></div>
+    <p class="err" id="avisoCarro" role="alert"></p>
+  </div>
+  <div id="entrar" hidden><p style="margin:18px 0">Entra con tu cuenta de Google para comprar y seguir tu pedido. Tu carrito queda guardado.</p><a class="btn" style="width:100%" href="/auth/google">Continuar con Google</a></div>
+  <form id="pedido" novalidate hidden>
+    <h3>Datos de entrega</h3>
+    <label>Nombre y apellido<input id="nombre" autocomplete="name" maxlength="100"></label>
+    <label>Celular<input id="fono" type="tel" autocomplete="tel" placeholder="9 1234 5678"></label>
+    <label>Región<select id="region"><option value="">Elige tu región</option></select></label>
+    <label>Comuna<input id="comuna" autocomplete="address-level2" maxlength="80"></label>
+    <label>Dirección<input id="direccion" autocomplete="street-address" placeholder="Calle, número, depto" maxlength="200"></label>
+    <label>Referencias (opcional)<input id="notas" maxlength="300"></label>
+    <fieldset><legend>Forma de pago</legend><div id="pagos"></div></fieldset>
+    <p class="err" id="error" role="alert"></p>
+    <button class="btn" id="comprar" type="submit">Confirmar pedido</button>
+  </form>
+  <div id="listo" hidden>
+    <h3 id="nPedido" style="font-size:26px;margin:16px 0 8px"></h3><p id="tPedido"></p><p id="banco" hidden></p>
+    <a class="btn" id="wa" target="_blank" rel="noopener" style="margin-top:16px">Escribir por WhatsApp</a>
+    <button class="btn alt" type="button" data-cerrar style="margin-top:10px">Volver a la tienda</button>
+  </div>
+</dialog>
+<dialog id="perfil" aria-labelledby="tPerfil">
+  <div class="fila"><h2 id="tPerfil">Mi cuenta</h2><button class="x" type="button" data-cerrar>Cerrar</button></div>
+  <p id="quien" style="margin:8px 0 16px"></p><a class="btn" id="irPanel" href="/admin" hidden>Abrir panel</a>
+  <div id="mios"></div><button class="x" id="salir" type="button">Cerrar sesión</button>
+</dialog>
+<div id="aviso" role="status" hidden></div>
+
+<script src="/tienda.js" type="module"></script>
+</body>
+</html>
