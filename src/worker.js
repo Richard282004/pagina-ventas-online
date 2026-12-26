@@ -1,23 +1,29 @@
 import esquema from '../schema.sql';
+import confianza from '../migraciones/2-confianza.sql';
 
 // Cambios de base de datos, en orden. Para modificarla, agrega un texto SQL al final: nunca edites uno ya publicado.
-const MIGRACIONES = [esquema];
+const MIGRACIONES = [esquema, confianza];
 let lista;
 async function prepara(env) {
-  const v = await env.DB.prepare("SELECT value FROM settings WHERE key='version'").first().then(r => +(r?.value || 0), () => 0);
-  for (let i = v; i < MIGRACIONES.length; i++) await env.DB.batch([
-    ...MIGRACIONES[i].split(/;\s*\n/).map(q => q.trim()).filter(Boolean).map(q => env.DB.prepare(q)),
-    env.DB.prepare("INSERT INTO settings VALUES('version',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(String(i + 1))]);
+  const version = () => env.DB.prepare("SELECT value FROM settings WHERE key='version'").first().then(r => +(r?.value || 0), () => 0);
+  for (let i = await version(); i < MIGRACIONES.length; i++) {
+    try {
+      await env.DB.batch([
+        ...MIGRACIONES[i].split(/;\s*\n/).map(q => q.trim()).filter(Boolean).map(q => env.DB.prepare(q)),
+        env.DB.prepare("INSERT INTO settings VALUES('version',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(String(i + 1))]);
+    } catch (e) { if (await version() <= i) throw e; } // otra solicitud ya la aplicó
+  }
 }
 
 const ESTADOS = ['nuevo', 'confirmado', 'proveedor', 'enviado', 'entregado', 'cancelado', 'devuelto'];
 const PAGOS = ['Contra entrega', 'Transferencia'];
 const DIAS_SESION = 30;
 const CONFIG = {
-  nombre: 'Lúcuma', titulo: 'Regalos y accesorios que dan ganas de quedarse',
-  texto: 'Elige lo que te gusta, compra con tu cuenta y sigue tu pedido desde aquí.',
+  nombre: 'Lúcuma', titulo: 'Todo para tu casa, y pagas al recibir',
+  texto: 'Elige tus productos, confirma tu dirección y sigue el pedido hasta tu puerta.',
   anuncio: '', whatsapp: '', gratisDesde: 45000, contraEntrega: true, transferencia: true, datosTransferencia: '',
-  colorPrincipal: '#f5ab3d', colorOscuro: '#2b1230', colorBoton: '#c9264f', abierta: true
+  colorPrincipal: '#1f4bd8', colorOscuro: '#0e1a3a', colorBoton: '#1f4bd8', abierta: true,
+  razonSocial: '', rut: '', direccion: '', correo: '', horario: ''
 };
 
 class Fallo extends Error { constructor(code, msg) { super(msg); this.code = code; } }
@@ -131,7 +137,7 @@ async function conItems(env, pedidos) {
   const { results } = await env.DB.prepare(`SELECT * FROM order_items WHERE order_id IN(${ids.map(() => '?')})`).bind(...ids).all();
   return pedidos.map(p => ({ ...p, items: results.filter(i => i.order_id === p.id) }));
 }
-const publico = p => ({ id: p.id, status: p.status, total: p.total, shipping: p.shipping, discount: p.discount, payment: p.payment, paid: p.paid, courier: p.courier, tracking: p.tracking, created_at: p.created_at, items: p.items.map(i => ({ name: i.name, qty: i.qty, price: i.price })) });
+const publico = p => ({ id: p.id, status: p.status, total: p.total, shipping: p.shipping, discount: p.discount, payment: p.payment, paid: p.paid, courier: p.courier, tracking: p.tracking, created_at: p.created_at, items: p.items.map(i => ({ id: i.product_id, name: i.name, qty: i.qty, price: i.price })) });
 
 async function api(req, env, url) {
   const p = url.pathname, m = req.method, r = `${m} ${p}`;
@@ -144,10 +150,21 @@ async function api(req, env, url) {
   }
   if (r === 'GET /api/tienda') {
     const { datosTransferencia, ...cfg } = await config(env);
-    const [a, b] = await env.DB.batch([
-      env.DB.prepare('SELECT id,name,description,category,price,stock,image,drawing,color FROM products WHERE active=1 ORDER BY position,id'),
-      env.DB.prepare('SELECT region,price,cod FROM shipping WHERE active=1 ORDER BY position')]);
-    return json({ config: cfg, productos: a.results, regiones: b.results });
+    const [a, b, o] = await env.DB.batch([
+      env.DB.prepare(`SELECT id,name,description,category,price,compare_price,stock,image,drawing,color,
+        (SELECT coalesce(sum(i.qty),0) FROM order_items i JOIN orders o ON o.id=i.order_id WHERE i.product_id=products.id AND o.status NOT IN('cancelado','devuelto')) sold,
+        (SELECT count(*) FROM reviews WHERE product_id=products.id AND visible=1) reviews,
+        (SELECT avg(stars) FROM reviews WHERE product_id=products.id AND visible=1) stars
+        FROM products WHERE active=1 ORDER BY position,id`),
+      env.DB.prepare('SELECT region,price,cod FROM shipping WHERE active=1 ORDER BY position'),
+      env.DB.prepare('SELECT r.product_id,r.name,r.comuna,r.stars,r.text,r.created_at,p.name product FROM reviews r JOIN products p ON p.id=r.product_id WHERE r.visible=1 AND p.active=1 ORDER BY r.id DESC LIMIT 60')]);
+    return json({ config: cfg, productos: a.results, regiones: b.results, resenas: o.results });
+  }
+  // Rastreo sin cuenta: exige número y celular, y no muestra datos personales.
+  if (r === 'POST /api/seguimiento') {
+    const b = await cuerpo(req), n = parseInt(String(b.numero || '').replace(/\D/g, '')) - 1000, f = String(b.fono || '').replace(/\D/g, '').replace(/^56/, '');
+    const o = n > 0 && f && await env.DB.prepare('SELECT status,courier,tracking,created_at FROM orders WHERE id=? AND phone=?').bind(n, f).first();
+    return o ? json(o) : falla(404, 'No encontramos un pedido con esos datos. Revisa el número y el celular.');
   }
   const u = await usuario(req, env);
   if (r === 'GET /api/yo') {
@@ -167,7 +184,16 @@ async function api(req, env, url) {
   if (!u) falla(401, 'Entra con tu cuenta de Google para continuar.');
   if (r === 'GET /api/pedidos') {
     const { results } = await env.DB.prepare('SELECT * FROM orders WHERE user_id=? ORDER BY id DESC LIMIT 50').bind(u.id).all();
-    return json({ pedidos: (await conItems(env, results)).map(publico) });
+    const op = await env.DB.prepare('SELECT product_id FROM reviews WHERE user_id=?').bind(u.id).all();
+    return json({ pedidos: (await conItems(env, results)).map(publico), opinados: op.results.map(x => x.product_id) });
+  }
+  if (r === 'POST /api/resenas') { // solo quien recibió el producto puede opinar
+    const b = await cuerpo(req), id = entero(b.producto, 1, 1e9, 'producto'), t = texto(b.texto, 600, 5, 'opinión');
+    const o = await env.DB.prepare("SELECT o.name,o.comuna FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.user_id=? AND i.product_id=? AND o.status='entregado' ORDER BY o.id DESC").bind(u.id, id).first();
+    if (!o) falla(403, 'Podrás opinar cuando recibas el producto.');
+    const [a, z] = o.name.split(/\s+/), k = await env.DB.prepare('INSERT OR IGNORE INTO reviews(user_id,product_id,name,comuna,stars,text,created_at) VALUES(?,?,?,?,?,?,?)').bind(u.id, id, z ? `${a} ${z[0]}.` : a, o.comuna, entero(b.estrellas, 1, 5, 'calificación'), t, Date.now()).run();
+    if (!k.meta.changes) falla(409, 'Ya dejaste tu opinión de este producto.');
+    return json({ ok: true });
   }
   if (r === 'POST /api/pedidos') return compra(env, u, await cuerpo(req));
   if (p.startsWith('/api/admin/')) return admin(req, env, url, u);
@@ -268,10 +294,11 @@ async function admin(req, env, url, u) {
     const b = await cuerpo(req), img = texto(b.image || '', 60);
     if (img && !/^\/api\/img\/[0-9a-f-]{36}$/.test(img)) falla(400, 'Imagen inválida.');
     if (!/^#[0-9a-f]{6}$/i.test(b.color || '')) falla(400, 'Color inválido.');
-    const v = [texto(b.name, 120, 2, 'nombre'), texto(b.description || '', 2000), texto(b.category, 60, 2, 'categoría'), entero(b.price, 1, 1e8, 'precio'), entero(b.cost, 0, 1e8, 'costo'), entero(b.stock, 0, 1e6, 'stock'), img, b.color, texto(b.supplier || '', 100), texto(b.dropi_id || '', 60), b.active ? 1 : 0, entero(b.position, 0, 1e6, 'posición')];
+    const v = [texto(b.name, 120, 2, 'nombre'), texto(b.description || '', 2000), texto(b.category, 60, 2, 'categoría'), entero(b.price, 1, 1e8, 'precio'), entero(b.cost, 0, 1e8, 'costo'), entero(b.stock, 0, 1e6, 'stock'), img, b.color, texto(b.supplier || '', 100), texto(b.dropi_id || '', 60), b.active ? 1 : 0, entero(b.position, 0, 1e6, 'posición'), entero(b.compare_price || 0, 0, 1e8, 'precio anterior')];
+    if (b.compare_price && b.compare_price <= b.price) falla(400, 'El precio anterior debe ser mayor que el precio de venta.');
     const s = m === 'POST'
-      ? D.prepare('INSERT INTO products(name,description,category,price,cost,stock,image,color,supplier,dropi_id,active,position) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(...v)
-      : D.prepare('UPDATE products SET name=?,description=?,category=?,price=?,cost=?,stock=?,image=?,color=?,supplier=?,dropi_id=?,active=?,position=? WHERE id=?').bind(...v, Number(id));
+      ? D.prepare('INSERT INTO products(name,description,category,price,cost,stock,image,color,supplier,dropi_id,active,position,compare_price) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...v)
+      : D.prepare('UPDATE products SET name=?,description=?,category=?,price=?,cost=?,stock=?,image=?,color=?,supplier=?,dropi_id=?,active=?,position=?,compare_price=? WHERE id=?').bind(...v, Number(id));
     await D.batch([s, anota(env, u, `${m === 'POST' ? 'Creó' : 'Editó'} el producto ${v[0]}`)]);
     return json({ ok: true });
   }
@@ -310,7 +337,7 @@ async function admin(req, env, url, u) {
   if (r === 'GET clientes') return json({ clientes: (await D.prepare("SELECT u.email,u.name,u.created_at,count(o.id) pedidos,coalesce(sum(CASE WHEN o.status NOT IN('cancelado','devuelto') THEN o.total END),0) total,max(o.phone) phone,sum(o.status='devuelto') devueltos FROM users u LEFT JOIN orders o ON o.user_id=u.id GROUP BY u.id ORDER BY total DESC,u.created_at DESC LIMIT 500").all()).results });
   if (r === 'GET config') return json({ config: await config(env) });
   if (r === 'PUT config') {
-    const b = await cuerpo(req), c = {}, L = { nombre: 60, titulo: 120, texto: 300, anuncio: 160, datosTransferencia: 600 };
+    const b = await cuerpo(req), c = {}, L = { nombre: 60, titulo: 120, texto: 300, anuncio: 160, datosTransferencia: 600, razonSocial: 120, rut: 20, direccion: 200, correo: 120, horario: 120 };
     for (const k in L) c[k] = texto(b[k] || '', L[k], k === 'nombre' || k === 'titulo' ? 2 : 0, k);
     c.whatsapp = String(b.whatsapp || '').replace(/\D/g, '').slice(0, 15);
     c.gratisDesde = entero(b.gratisDesde, 0, 1e8, 'envío gratis');
@@ -318,6 +345,12 @@ async function admin(req, env, url, u) {
     for (const k of ['contraEntrega', 'transferencia', 'abierta']) c[k] = !!b[k];
     if (!c.contraEntrega && !c.transferencia) falla(400, 'Deja al menos una forma de pago activa.');
     await D.batch([D.prepare("INSERT INTO settings VALUES('config',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(c)), anota(env, u, 'Cambió la configuración de la tienda')]);
+    return json({ ok: true });
+  }
+  if (r === 'GET resenas') return json({ resenas: (await D.prepare('SELECT r.*,p.name product FROM reviews r JOIN products p ON p.id=r.product_id ORDER BY r.id DESC LIMIT 300').all()).results });
+  if (r === 'PUT resenas') {
+    const b = await cuerpo(req);
+    await D.batch([D.prepare('UPDATE reviews SET visible=? WHERE id=?').bind(b.visible ? 1 : 0, Number(id)), anota(env, u, `${b.visible ? 'Mostró' : 'Ocultó'} la opinión ${Number(id)}`)]);
     return json({ ok: true });
   }
   if (r === 'GET registro') return json({ registro: (await D.prepare('SELECT * FROM log ORDER BY id DESC LIMIT 200').all()).results });

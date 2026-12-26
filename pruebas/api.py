@@ -59,6 +59,17 @@ ok('rechaza svg',due('POST','admin/img',b'<svg onload=1>',raw=True)[0]==400)
 due('DELETE','admin/equipo/ope%40ejemplo.cl');ok('quitar acceso inmediato',ope('GET','admin/pedidos')[0]==403)
 x=ped(nombre='=HYPERLINK(1)');cli('POST','pedidos',x);c=due('GET','admin/exportar');ok('csv seguro',c[0]==200 and b"\"'=HYPER" in c[1])
 for s in('clientes','registro','resumen','equipo'):ok(s,due('GET','admin/'+s)[0]==200)
+ok('opinar sin recibir',cli('POST','resenas',dict(producto=1,estrellas=5,texto='Muy buena'))[0]==403)
+due('PUT',f'admin/pedidos/{oid}',dict(status='entregado',paid=True,ship_cost=0,courier='Starken',tracking='ABC'))
+r=cli('POST','resenas',dict(producto=1,estrellas=4,texto='Llego bien <b>x</b>'));ok('opinar',r[0]==200,r)
+ok('una sola opinion',cli('POST','resenas',dict(producto=1,estrellas=1,texto='Otra vez'))[0]==409)
+z=an('GET','tienda')[1];ok('opinion publica sin apellido',z['resenas'][0]['name']=='Camila S.' and 'user_id' not in z['resenas'][0])
+r=an('POST','seguimiento',dict(numero=f'#{oid+1000}',fono='912345678'));ok('rastreo',r[0]==200 and set(r[1])=={'status','courier','tracking','created_at'},r)
+ok('rastreo celular ajeno',an('POST','seguimiento',dict(numero=oid+1000,fono='911111111'))[0]==404)
+pr=[q for q in due('GET','admin/productos')[1]['productos'] if q['id']==4][0]
+ok('descuento invalido',due('PUT','admin/productos/4',{**pr,'compare_price':100})[0]==400)
+r=due('PUT','admin/productos/4',{**pr,'compare_price':15990});ok('descuento',r[0]==200,r)
+rv=due('GET','admin/resenas')[1]['resenas'][0]['id'];due('PUT',f'admin/resenas/{rv}',dict(visible=False));ok('ocultar opinion',an('GET','tienda')[1]['resenas']==[]);due('PUT',f'admin/resenas/{rv}',dict(visible=True))
 cli('POST','salir',{});ok('salir',cli('GET','yo')[1]['usuario'] is None)
 r=U.Request(B+'/auth/google');
 class N(U.HTTPRedirectHandler):
